@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Number Plate Tracking System</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <div class="container">
+      <div class="card">
+        <h1>Vehicle Number Plate Tracker</h1>
+        <p>Enter the number plate you want to track and click Start Tracking.</p>
+
+        <form method="post" action="/">
+          <label for="plate_input">Target Number Plate</label>
+          <input
+            type="text"
+            id="plate_input"
+            name="plate_input"
+            placeholder="e.g. KA01AB1234"
+            value="{{ target_plate }}"
+            required
+          />
+
+          <button type="submit">Start Tracking</button>
+        </form>
+
+        {% if status_message %}
+        <div class="status-card">
+          <strong>Status:</strong>
+          <p>{{ status_message }}</p>
+        </div>
+        {% endif %}
+
+        <div class="note">
+          <p>
+            The camera feed will open in a separate OpenCV window. Press
+            <strong>ESC</strong> to stop tracking.
+          </p>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

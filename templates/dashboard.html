@@ -1,0 +1,556 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="section-gap">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <div class="page-header-title">Live Dashboard</div>
+      <div class="page-header-sub">Real-time vehicle access monitoring &amp; gate control</div>
+    </div>
+    <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+      <span id="detectorStateBadge" class="status-badge running">
+        <span class="indicator-dot dot-green"></span> Detector Active
+      </span>
+      <button id="detectorToggleBtn" class="btn-ghost">
+        <i class="bi bi-pause-circle"></i> Pause Detection
+      </button>
+    </div>
+  </div>
+
+  <!-- Stat Strip -->
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-card-accent" style="background:var(--accent);"></div>
+      <div class="stat-label">Registered</div>
+      <div class="stat-value" id="statRegistered">{{ stats.total_vehicles }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-accent" style="background:#8b5cf6;"></div>
+      <div class="stat-label">Inside Campus</div>
+      <div class="stat-value" id="statInside">{{ stats.vehicles_inside }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-accent" style="background:var(--amber);"></div>
+      <div class="stat-label">Today's Entries</div>
+      <div class="stat-value" id="statToday">{{ stats.entries_today }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-accent" style="background:var(--green);"></div>
+      <div class="stat-label">Granted</div>
+      <div class="stat-value" id="statGranted">{{ stats.granted }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-accent" style="background:var(--red);"></div>
+      <div class="stat-label">Denied</div>
+      <div class="stat-value" id="statDenied">{{ stats.denied }}</div>
+    </div>
+    <a href="{{ url_for('manual_entry') }}" style="text-decoration:none;">
+      <div class="stat-card" style="cursor:pointer;">
+        <div class="stat-card-accent" style="background:#14b8a6;"></div>
+        <div class="stat-label">Visitor Passes</div>
+        <div class="stat-value">{{ stats.visitor_passes }}</div>
+      </div>
+    </a>
+  </div>
+
+  <!-- Main 2-col grid -->
+  <div style="display:grid;grid-template-columns:1fr 340px;gap:1.1rem;">
+
+    <!-- LEFT: Camera + Detection -->
+    <div class="section-gap">
+
+      <!-- Camera Feed -->
+      <div class="card">
+        <div class="padded">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">Live Camera Feed</div>
+              <div class="card-subtitle">MJPEG stream with plate detection overlay</div>
+            </div>
+            <span id="cameraStatusBadge" class="status-badge running">
+              <span class="indicator-dot dot-green"></span> LIVE
+            </span>
+          </div>
+        </div>
+        <div class="video-wrapper" style="margin:0 1.25rem 1.25rem;">
+          <img id="liveFeed" src="{{ url_for('video_feed') }}" alt="Live camera feed"
+               onerror="handleFeedError()" onload="handleFeedLoad()" />
+          <div class="video-overlay">
+            <span class="video-live-badge">REC</span>
+            <span class="video-label">Camera 01 — Gate Entrance</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Latest Detection -->
+      <div class="card">
+        <div class="padded">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">Last Detection Event</div>
+              <div class="card-subtitle">Most recent plate recognized by the system</div>
+            </div>
+            <div id="statusBadgeWrap">
+              <span class="status-badge waiting">Waiting</span>
+            </div>
+          </div>
+
+          <div style="margin-top:0.75rem;">
+            <div class="plate-display" id="statusPlate">{{ latest.vehicle_number or '—' }}</div>
+          </div>
+
+          <div class="detect-field-row">
+            <div class="detect-field">
+              <label>Owner</label>
+              <span id="statusOwner">{{ latest.owner_name or '—' }}</span>
+            </div>
+            <div class="detect-field">
+              <label>Vehicle Type</label>
+              <span id="statusType">{{ latest.vehicle_type or '—' }}</span>
+            </div>
+            <div class="detect-field">
+              <label>Message</label>
+              <span id="statusMessage" style="font-size:0.75rem;color:var(--text-muted);">{{ latest.message or 'Monitoring...' }}</span>
+            </div>
+            <div class="detect-field">
+              <label>Last Updated</label>
+              <span id="statusTimestamp" style="font-size:0.72rem;font-family:var(--font-mono);color:var(--text-muted);">{{ latest.timestamp or '—' }}</span>
+            </div>
+          </div>
+
+          <div class="detector-controls">
+            <label class="toggle-wrap">
+              <input type="checkbox" class="toggle-input" id="scanToggle">
+              <span class="toggle-slider"></span>
+              <span class="toggle-label">Registered Only Mode</span>
+            </label>
+
+            {% if latest.image_path %}
+            <a class="btn-ghost" href="{{ url_for('captured_image', filename=latest.image_path) }}" target="_blank">
+              <i class="bi bi-image"></i> Last Snapshot
+            </a>
+            {% endif %}
+
+            {% if latest.vehicle_number and latest.vehicle_number not in ['-', 'Waiting for camera...'] %}
+            <a class="btn-primary-solid" href="{{ url_for('vehicle_registration') }}?vehicle_number={{ latest.vehicle_number }}">
+              <i class="bi bi-plus-circle"></i> Register
+            </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Activity Chart -->
+      <div class="card">
+        <div class="padded">
+          <div class="card-header-row">
+            <div>
+              <div class="card-title">Entry Activity — Last 30 Days</div>
+              <div class="card-subtitle">Vehicle access trend</div>
+            </div>
+            <div style="display:flex;gap:0.4rem;">
+              <a href="{{ url_for('download_report') }}?period=today" class="btn-ghost" style="font-size:0.72rem;padding:0.3rem 0.6rem;">
+                <i class="bi bi-download"></i> Today
+              </a>
+              <a href="{{ url_for('download_report') }}?period=1month" class="btn-ghost" style="font-size:0.72rem;padding:0.3rem 0.6rem;">
+                <i class="bi bi-download"></i> Month
+              </a>
+            </div>
+          </div>
+          <div class="chart-wrap" style="height:140px;margin-top:0.5rem;">
+            <canvas id="entriesChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Gate Control + Alert Feed -->
+    <div class="section-gap">
+
+      <!-- Gate Control -->
+      <div class="card gate-panel">
+        <div class="padded">
+          <div class="card-title" style="color:var(--accent);margin-bottom:1rem;">
+            <i class="bi bi-building-gear"></i> Gate Control
+          </div>
+
+          <div class="gate-status-display loading-state" id="gateStatusDisplay">
+            Loading...
+          </div>
+
+          <div class="gate-btn-row">
+            <button class="btn-gate-open" onclick="controlGate('open')">
+              <i class="bi bi-door-open"></i> Open
+            </button>
+            <button class="btn-gate-close" onclick="controlGate('close')">
+              <i class="bi bi-lock"></i> Close
+            </button>
+          </div>
+
+          <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+            <div style="font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:0.3rem;">Last Action</div>
+            <div id="gateLastAction" style="font-size:0.78rem;color:var(--text-secondary);">No action yet</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Plate Tracking -->
+      <div class="card">
+        <div class="padded">
+          <div class="card-title"><i class="bi bi-crosshair"></i> Track Specific Plate</div>
+          <div class="card-subtitle" style="margin-bottom:0.85rem;">Get alerted when a specific plate is detected</div>
+          {% if tracked_plate %}
+          <div style="background:var(--accent-glow);border:1px solid rgba(59,130,246,0.2);border-radius:var(--radius-sm);padding:0.5rem 0.75rem;margin-bottom:0.75rem;font-size:0.75rem;color:var(--accent);">
+            <i class="bi bi-broadcast"></i> Tracking: <strong style="font-family:var(--font-mono);">{{ tracked_plate }}</strong>
+          </div>
+          {% endif %}
+          <form method="post" action="{{ url_for('track_plate') }}" class="track-form">
+            <input type="text" name="target_plate" class="form-ctrl" placeholder="e.g. KA01AB1234"
+                   style="flex:1;" value="{{ tracked_plate or '' }}">
+            <button type="submit" class="btn-primary-solid">Track</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Real-time Alert Feed -->
+      <div class="card" style="flex:1;">
+        <div class="padded-sm" style="border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div class="card-title"><i class="bi bi-activity"></i> Detection Feed</div>
+          </div>
+          <span class="status-badge running" style="font-size:0.62rem;padding:0.15rem 0.5rem;">
+            <span class="indicator-dot dot-green" style="width:5px;height:5px;"></span> Live
+          </span>
+        </div>
+        <div class="alert-feed" id="alertFeed">
+          <div class="alert-empty" id="alertEmpty">
+            <i class="bi bi-inbox" style="font-size:1.4rem;display:block;margin-bottom:0.4rem;"></i>
+            Waiting for detections...
+          </div>
+        </div>
+      </div>
+
+      <!-- Registered Vehicles mini-table -->
+      <div class="card">
+        <div class="padded-sm" style="border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <div class="card-title">Registered Vehicles</div>
+          <a href="{{ url_for('vehicle_registration') }}" class="btn-primary-solid" style="font-size:0.72rem;padding:0.3rem 0.65rem;">
+            <i class="bi bi-plus"></i> Add
+          </a>
+        </div>
+        <div style="overflow:auto;max-height:220px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Plate</th>
+                <th>Owner</th>
+                <th>Access</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for v in vehicles %}
+              <tr>
+                <td class="mono">{{ v.vehicle_number }}</td>
+                <td>{{ v.owner_name }}</td>
+                <td>
+                  {% if v.permission_status == 'allowed' %}
+                  <span class="badge-allowed">Allowed</span>
+                  {% else %}
+                  <span class="badge-blocked">Blocked</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast container -->
+<div class="toast-stack" id="toastStack"></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// ── Live status polling ─────────────────────────────────────────────────────
+const STATUS_URL  = '/api/latest-status';
+const GATE_URL    = '/api/gate-status';
+const STATS_URL   = '/api/stats';
+let lastPlate = '';
+let lastDeniedAt = 0;
+
+function setStatusBadge(status) {
+  const wrap = document.getElementById('statusBadgeWrap');
+  if (!wrap) return;
+  const cls = status === 'GRANTED' ? 'granted' : status === 'DENIED' ? 'denied' : 'waiting';
+  wrap.innerHTML = `<span class="status-badge ${cls}">${status}</span>`;
+}
+
+function updateStatusPanel(d) {
+  document.getElementById('statusPlate').textContent   = d.vehicle_number || '—';
+  document.getElementById('statusOwner').textContent   = d.owner_name || '—';
+  document.getElementById('statusType').textContent    = d.vehicle_type || '—';
+  document.getElementById('statusMessage').textContent = d.message || '—';
+  document.getElementById('statusTimestamp').textContent = d.timestamp || '—';
+  setStatusBadge(d.status);
+
+  // Detector state
+  const running = d.running !== false;
+  const badge = document.getElementById('detectorStateBadge');
+  const btn   = document.getElementById('detectorToggleBtn');
+  const camBadge = document.getElementById('cameraStatusBadge');
+
+  if (badge) {
+    badge.className = `status-badge ${running ? 'running' : 'waiting'}`;
+    badge.innerHTML = `<span class="indicator-dot ${running ? 'dot-green' : 'dot-amber'}"></span> ${running ? 'Detector Active' : 'Detector Paused'}`;
+  }
+  if (btn) {
+    btn.innerHTML = running
+      ? '<i class="bi bi-pause-circle"></i> Pause Detection'
+      : '<i class="bi bi-play-circle"></i> Resume Detection';
+  }
+  if (camBadge) {
+    camBadge.className = `status-badge ${running ? 'running' : 'waiting'}`;
+    camBadge.innerHTML = `<span class="indicator-dot ${running ? 'dot-green' : 'dot-amber'}"></span> ${running ? 'LIVE' : 'PAUSED'}`;
+  }
+
+  // Audio feedback (no repeats for same plate)
+  if (d.vehicle_number && d.vehicle_number !== lastPlate && d.vehicle_number !== '-') {
+    lastPlate = d.vehicle_number;
+    if (d.status === 'DENIED') playTone(560, 0.22);
+    if (d.status === 'GRANTED') playTone(880, 0.18);
+  }
+}
+
+function playTone(freq, dur) {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + dur);
+  } catch(e) {}
+}
+
+async function refreshStatus() {
+  try {
+    const r = await fetch(STATUS_URL);
+    if (r.ok) updateStatusPanel(await r.json());
+  } catch(e) {}
+}
+
+async function refreshStats() {
+  try {
+    const r = await fetch(STATS_URL);
+    if (!r.ok) return;
+    const d = await r.json();
+    ['Registered:total_vehicles','Inside:vehicles_inside','Today:entries_today',
+     'Granted:granted','Denied:denied'].forEach(pair => {
+      const [id, key] = pair.split(':');
+      const el = document.getElementById(`stat${id}`);
+      if (el && d[key] !== undefined) el.textContent = d[key];
+    });
+  } catch(e) {}
+}
+
+// ── Gate Control ─────────────────────────────────────────────────────────────
+async function controlGate(action) {
+  try {
+    const r = await fetch('/api/gate-control', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({action})
+    });
+    const d = await r.json();
+    showToast(d.success ? 'success' : 'error', `Gate ${action}`, d.message);
+    updateGatePanel();
+  } catch(e) { showToast('error','Gate Error', e.message); }
+}
+
+async function updateGatePanel() {
+  try {
+    const r = await fetch(GATE_URL);
+    if (!r.ok) return;
+    const d = await r.json();
+    const disp = document.getElementById('gateStatusDisplay');
+    const last = document.getElementById('gateLastAction');
+    if (disp) {
+      if (d.status === 'open') {
+        disp.className = 'gate-status-display open-state';
+        disp.textContent = 'GATE OPEN';
+      } else {
+        disp.className = 'gate-status-display closed-state';
+        disp.textContent = 'GATE CLOSED';
+      }
+    }
+    if (last) {
+      last.textContent = d.last_action
+        ? `${d.last_action} at ${d.last_action_time}`
+        : 'No action yet';
+    }
+  } catch(e) {}
+}
+
+// ── Detector Toggle ───────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const btn = document.getElementById('detectorToggleBtn');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      const isRunning = btn.innerHTML.includes('Pause');
+      const action = isRunning ? 'stop' : 'start';
+      try {
+        const r = await fetch('/api/detector-control', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({action})
+        });
+        const d = await r.json();
+        if (d.running !== undefined) {
+          // will update on next status poll
+        }
+      } catch(e) {}
+    });
+  }
+
+  // Scan toggle
+  const scanCb = document.getElementById('scanToggle');
+  if (scanCb) {
+    fetch('/api/scan-status').then(r => r.json()).then(d => {
+      scanCb.checked = !!d.scan_registered_only;
+    }).catch(() => {});
+    scanCb.addEventListener('change', async () => {
+      const r = await fetch('/api/toggle-scan', {method:'POST'});
+      const d = await r.json();
+      if (d.scan_registered_only !== undefined) scanCb.checked = d.scan_registered_only;
+    });
+  }
+
+  // SSE Alert feed
+  if (window.EventSource) {
+    const sse = new EventSource('/api/alerts-stream');
+    sse.onmessage = (e) => {
+      if (e.data && e.data.trim() !== '') {
+        try {
+          const alert = JSON.parse(e.data);
+          addAlertItem(alert);
+          showToast(alert.status, alert.plate, alert.owner);
+        } catch(ex) {}
+      }
+    };
+  }
+
+  updateGatePanel();
+  setInterval(updateGatePanel, 5000);
+  refreshStatus();
+  setInterval(refreshStatus, 2200);
+  refreshStats();
+  setInterval(refreshStats, 10000);
+
+  // Feed error recovery
+  const feed = document.getElementById('liveFeed');
+  if (feed) {
+    setInterval(() => {
+      const ts = new Date().getTime();
+      const src = '/video_feed';
+      if (feed.src !== src) {
+        feed.src = src;
+      }
+    }, 8000);
+  }
+});
+
+// ── Alert Feed ───────────────────────────────────────────────────────────────
+function addAlertItem(alert) {
+  const feed = document.getElementById('alertFeed');
+  const empty = document.getElementById('alertEmpty');
+  if (empty) empty.remove();
+
+  const cls = alert.status === 'GRANTED' ? 'g' : 'r';
+  const item = document.createElement('div');
+  item.className = 'alert-item';
+  item.innerHTML = `
+    <div class="alert-dot ${cls}"></div>
+    <div class="alert-plate">${alert.plate}</div>
+    <div class="alert-owner">${alert.owner}</div>
+    <div class="alert-time">${alert.time}</div>
+  `;
+  feed.insertBefore(item, feed.firstChild);
+
+  // Keep last 20 items
+  while (feed.children.length > 20) feed.removeChild(feed.lastChild);
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function showToast(type, plate, msg) {
+  const stack = document.getElementById('toastStack');
+  if (!stack) return;
+  const isGranted = (type === 'GRANTED' || type === 'success');
+  const iconClass = isGranted ? 'bi-check-circle-fill' : 'bi-x-circle-fill';
+  const iconColor = isGranted ? 'var(--green)' : 'var(--red)';
+  const toast = document.createElement('div');
+  toast.className = `toast-item ${isGranted ? 'toast-granted' : 'toast-denied'}`;
+  toast.innerHTML = `
+    <i class="bi ${iconClass} toast-icon" style="color:${iconColor}"></i>
+    <div>
+      <div class="toast-plate">${plate}</div>
+      <div class="toast-msg">${msg}</div>
+    </div>
+  `;
+  stack.appendChild(toast);
+  setTimeout(() => toast.remove(), 4500);
+}
+
+// ── Video feed error recovery ─────────────────────────────────────────────────
+function handleFeedError() {
+  const feed = document.getElementById('liveFeed');
+  if (feed) {
+    setTimeout(() => { feed.src = '/video_feed?' + Date.now(); }, 2000);
+  }
+}
+function handleFeedLoad() {
+  // feed connected
+}
+
+// ── Chart ─────────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  const ctx = document.getElementById('entriesChart');
+  if (!ctx) return;
+  const analyticsData = {{ analytics | tojson }};
+  const labels = analyticsData.map(i => i.day.slice(5)); // MM-DD
+  const data   = analyticsData.map(i => i.count);
+
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Entries',
+        data,
+        backgroundColor: 'rgba(59,130,246,0.35)',
+        borderColor: '#3b82f6',
+        borderWidth: 1,
+        borderRadius: 3,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#475569', font: { size: 10 }, maxTicksLimit: 10 } },
+        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#475569', font: { size: 10 } } }
+      }
+    }
+  });
+});
+</script>
+{% endblock %}

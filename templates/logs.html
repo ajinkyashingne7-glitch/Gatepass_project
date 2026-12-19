@@ -1,0 +1,107 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="section-gap">
+
+  <div class="page-header">
+    <div>
+      <div class="page-header-title">Entry Logs</div>
+      <div class="page-header-sub">All vehicle access events recorded by the gate system</div>
+    </div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+      <a href="{{ url_for('download_report') }}?period=today"  class="btn-ghost"><i class="bi bi-download"></i> Today</a>
+      <a href="{{ url_for('download_report') }}?period=5days"  class="btn-ghost"><i class="bi bi-download"></i> 5 Days</a>
+      <a href="{{ url_for('download_report') }}?period=1month" class="btn-ghost"><i class="bi bi-download"></i> Month</a>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="card padded" style="padding:0.9rem 1.1rem;">
+    <form method="get" action="{{ url_for('logs') }}" style="display:flex;gap:0.65rem;align-items:flex-end;flex-wrap:wrap;">
+      <div style="flex:1;min-width:180px;">
+        <label style="font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:0.3rem;">Search</label>
+        <input class="form-ctrl" type="search" name="search" placeholder="Plate number or owner name"
+               value="{{ request.args.get('search', '') }}">
+      </div>
+      <div style="min-width:140px;">
+        <label style="font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:0.3rem;">Status</label>
+        <select name="status" class="form-ctrl">
+          <option value="" {% if not request.args.get('status') %}selected{% endif %}>All Statuses</option>
+          <option value="GRANTED" {% if request.args.get('status') == 'GRANTED' %}selected{% endif %}>Granted</option>
+          <option value="DENIED"  {% if request.args.get('status') == 'DENIED'  %}selected{% endif %}>Denied</option>
+        </select>
+      </div>
+      <button type="submit" class="btn-primary-solid"><i class="bi bi-funnel"></i> Filter</button>
+      <a href="{{ url_for('logs') }}" class="btn-ghost">Reset</a>
+    </form>
+  </div>
+
+  <!-- Table -->
+  <div class="card" style="overflow:hidden;">
+    <div style="overflow-x:auto;">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Timestamp</th>
+            <th>Plate</th>
+            <th>Owner</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Snapshot</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td style="color:var(--text-muted);font-size:0.7rem;">{{ log.id }}</td>
+            <td style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-muted);white-space:nowrap;">{{ log.entry_time }}</td>
+            <td class="mono">{{ log.vehicle_number }}</td>
+            <td>{{ log.owner_name }}</td>
+            <td>{{ log.vehicle_type }}</td>
+            <td>
+              {% if log.status == 'GRANTED' %}
+              <span class="badge-granted">Granted</span>
+              {% elif log.status == 'DENIED' %}
+              <span class="badge-denied">Denied</span>
+              {% else %}
+              <span style="font-size:0.72rem;color:var(--text-muted);">{{ log.status }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if log.image_path %}
+              <a href="{{ url_for('captured_image', filename=log.image_path) }}" target="_blank" class="btn-ghost" style="font-size:0.7rem;padding:0.25rem 0.5rem;">
+                <i class="bi bi-image"></i> View
+              </a>
+              {% else %}
+              <span style="font-size:0.72rem;color:var(--text-muted);">—</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('delete_log', log_id=log.id) }}" class="btn-danger-ghost"
+                 onclick="return confirm('Delete this log entry?');">
+                <i class="bi bi-trash3"></i>
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+          {% if not logs %}
+          <tr>
+            <td colspan="8" style="text-align:center;padding:3rem;color:var(--text-muted);">
+              <i class="bi bi-inbox" style="font-size:1.6rem;display:block;margin-bottom:0.5rem;"></i>
+              No log entries found.
+            </td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if logs %}
+    <div style="padding:0.65rem 1rem;border-top:1px solid var(--border);font-size:0.72rem;color:var(--text-muted);">
+      Showing {{ logs|length }} record(s)
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

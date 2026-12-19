@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeriGate — Intelligent Gate Access System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+  <!-- Top navigation bar -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon">
+        <i class="bi bi-shield-check"></i>
+      </div>
+      <div>
+        <span class="brand-name">VeriGate</span>
+        <span class="brand-sub">Access Control System</span>
+      </div>
+    </div>
+
+    <div class="topbar-center d-none d-lg-flex">
+      <div class="system-clock" id="systemClock">--:--:--</div>
+    </div>
+
+    <div class="topbar-right">
+      {% if session.get('logged_in') %}
+      <div class="system-indicator" id="systemIndicator">
+        <span class="indicator-dot dot-green"></span>
+        <span class="indicator-label">System Online</span>
+      </div>
+      <div class="user-chip">
+        <i class="bi bi-person-badge"></i>
+        <span>{{ session.get('username', 'Admin') }}</span>
+      </div>
+      <a href="{{ url_for('logout') }}" class="btn-icon-action" title="Sign out">
+        <i class="bi bi-box-arrow-right"></i>
+      </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="app-shell">
+    {% if session.get('logged_in') %}
+    <!-- Sidebar -->
+    <aside class="sidebar" id="appSidebar">
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">MONITORING</div>
+        <a href="{{ url_for('dashboard') }}" class="nav-item {% if request.endpoint == 'dashboard' %}active{% endif %}">
+          <i class="bi bi-grid-1x2"></i>
+          <span>Live Dashboard</span>
+        </a>
+        <a href="{{ url_for('logs') }}" class="nav-item {% if request.endpoint == 'logs' %}active{% endif %}">
+          <i class="bi bi-journal-text"></i>
+          <span>Entry Logs</span>
+        </a>
+
+        <div class="nav-section-label mt-3">MANAGEMENT</div>
+        <a href="{{ url_for('vehicle_registration') }}" class="nav-item {% if request.endpoint == 'vehicle_registration' %}active{% endif %}">
+          <i class="bi bi-car-front"></i>
+          <span>Vehicles</span>
+        </a>
+        <a href="{{ url_for('manual_entry') }}" class="nav-item {% if request.endpoint == 'manual_entry' %}active{% endif %}">
+          <i class="bi bi-person-plus"></i>
+          <span>Visitor Pass</span>
+        </a>
+
+        <div class="nav-section-label mt-3">REPORTS</div>
+        <a href="{{ url_for('download_report') }}?period=today" class="nav-item">
+          <i class="bi bi-download"></i>
+          <span>Today's Report</span>
+        </a>
+        <a href="{{ url_for('download_report') }}?period=1month" class="nav-item">
+          <i class="bi bi-calendar-range"></i>
+          <span>Monthly Report</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-label">BUILD v2.0</div>
+      </div>
+    </aside>
+    {% endif %}
+
+    <main class="main-content">
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <div class="flash-banner">
+            <i class="bi bi-info-circle"></i>
+            <span>{{ messages[0] }}</span>
+            <button onclick="this.parentElement.remove()"><i class="bi bi-x"></i></button>
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Live clock
+    function updateClock() {
+      const el = document.getElementById('systemClock');
+      if (el) el.textContent = new Date().toLocaleTimeString('en-GB', {hour12: false});
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

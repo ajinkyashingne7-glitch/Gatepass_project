@@ -1,0 +1,36 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="login-shell">
+  <div class="login-card">
+    <div class="login-logo"><i class="bi bi-shield-lock-fill"></i></div>
+    <div class="login-title">VeriGate Access Control</div>
+    <div class="login-sub">Authenticate to access the gate management system</div>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+      <div style="background:var(--red-glow);border:1px solid rgba(239,68,68,0.3);border-radius:var(--radius-sm);padding:0.65rem 0.9rem;margin-bottom:1rem;font-size:0.78rem;color:var(--red);display:flex;gap:0.5rem;align-items:center;">
+        <i class="bi bi-exclamation-triangle-fill"></i> {{ messages[0] }}
+      </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post">
+      <div class="form-field">
+        <label><i class="bi bi-person"></i> Username</label>
+        <input type="text" name="username" class="form-ctrl" required autofocus placeholder="Enter username">
+      </div>
+      <div class="form-field">
+        <label><i class="bi bi-key"></i> Password</label>
+        <input type="password" name="password" class="form-ctrl" required placeholder="Enter password">
+      </div>
+      <button type="submit" class="btn-primary-solid" style="width:100%;justify-content:center;padding:0.65rem;">
+        <i class="bi bi-arrow-right-circle"></i> Sign In
+      </button>
+    </form>
+
+    <div style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--border);font-size:0.7rem;color:var(--text-muted);text-align:center;">
+      Restricted access — authorized personnel only
+    </div>
+  </div>
+</div>
+{% endblock %}

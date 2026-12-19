@@ -1,0 +1,130 @@
+AI-Based Vehicle Gate Pass Management System
+
+Overview:
+This project is a web-based gate pass management system that uses real-time license plate detection and recognition to control vehicle access. It combines webcam video capture, plate detection using Haar cascade, OCR-based text reading, and a Flask web dashboard with visitor pass and entry log management.
+
+Technologies Used:
+- Python: primary backend language
+- Flask: web application framework
+- OpenCV (cv2): camera capture, image preprocessing, Haar cascade plate detection, live video streaming, snapshot generation
+- EasyOCR: optical character recognition to read vehicle plate text from images
+- SQLite: local relational database storage for registered vehicles, entry logs, and visitor passes
+- HTML/CSS/JavaScript: front-end dashboard interface and user interactions
+- Bootstrap-style CSS classes: used for responsive card layout and tables
+- JSON: used for analytics data serialization in templates
+- Threading: background camera capture, OCR preloading and detector operation
+- CSV: report generation support in the app
+
+Core Modules and Files:
+1. app.py
+   - Main Flask application and route definitions
+   - Sets up directories, application secret, and login credentials
+   - Initializes the plate detector and starts it in the background
+   - Routes include:
+     - `/` : dashboard page
+     - `/login` and `/logout` : simple admin authentication
+     - `/register` : vehicle registration form and submission
+     - `/manual-entry` : visitor pass creation page
+     - `/logs` : entry log viewer
+     - `/video_feed` : MJPEG live video stream endpoint
+     - `/captures/<path:filename>` : serve captured images
+     - `/api/latest-status` : latest detection status JSON
+     - `/api/toggle-scan` and `/api/scan-status` : toggle scanning registered-only mode
+     - `/api/detector-control` : start/stop detector via AJAX
+   - Contains helper functions for plate detection callbacks, detector control, and request authentication
+
+2. database/db_handler.py
+   - Database handler for SQLite operations
+   - Creates tables if missing:
+     - `registered_vehicles`
+     - `entry_logs`
+     - `visitor_passes`
+   - Implements methods to:
+     - add or update registered vehicles
+     - search and list vehicles
+     - add entry logs and visitor passes
+     - list and delete logs
+     - generate dashboard statistics
+     - get daily entry counts for analytics
+     - fuzzy plate matching using normalized text and Levenshtein distance
+   - Seeds initial registered vehicle data when the database is empty
+
+3. detection/plate_detector.py
+   - Plate detection engine built around OpenCV Haar Cascade
+   - Video capture management with camera backend fallback on Windows
+   - Detects plates, crops ROIs, draws overlays, and produces JPEG frames for streaming
+   - Uses callback functions to integrate with the Flask app for event logging
+   - Supports start, stop, and live status tracking
+   - Stores captured snapshots to `captured_vehicles/`
+   - If a detected plate matches a registered vehicle, it sets access status to GRANTED or DENIED
+   - If unmatched, it marks the vehicle as unknown and recommends manual visitor pass entry
+
+4. detection/ocr_reader.py
+   - EasyOCR integration for reading text from plate images
+   - Lazy initialization of the OCR reader to avoid blocking startup
+   - Preprocesses image frames with grayscale conversion, scaling, Gaussian blur, and Otsu thresholding
+   - Returns cleaned plate text and confidence
+   - Includes utility `clean_plate_text` to normalize plate characters to uppercase alphanumeric only
+
+5. templates/ directory
+   - Jinja2 HTML templates for web pages
+   - `dashboard.html`: main dashboard with stats, latest detection, quick search, and registration tables
+   - `layout.html`: base layout for consistent site styling
+   - `index.html`, `login.html`, `logs.html`, `manual_entry.html`, `vehicle_registration.html`: supporting views
+   - Dashboard shows cards for Registered Vehicles, Inside Campus, Today's Entries, Access Granted, Access Denied, Visitor Passes, and analytics graphs
+
+6. static/ directory
+   - `css/style.css`: custom styling for dark theme and dashboard cards
+   - `js/dashboard.js`: client-side JavaScript for real-time updates, detector control, status polling, and audio alerts
+     - Polls `/api/latest-status` every 2.2 seconds
+     - Handles start/stop detector button
+     - Handles scan-registered-only toggle
+     - Plays audio cues for access granted/denied
+
+7. captured_vehicles/
+   - Storage folder for captured snapshot images created during plate detection events
+
+8. database/vehicles.db
+   - SQLite database file created automatically by the application
+
+9. haarcascade_indian_plate_number.xml
+   - Haar cascade XML classifier used for Indian license plate detection
+
+10. requirements.txt
+    - Lists Python package dependencies:
+      - Flask>=2.2.0
+      - opencv-python>=4.7.0
+      - easyocr>=1.7.0
+      - numpy>=1.23.0
+      - pillow>=9.0.0
+      - torch>=2.0.0
+
+Data and Application Flow:
+- On startup, `app.py` initializes directories and starts the plate detector.
+- The detector opens the webcam and continuously reads frames.
+- Each frame is scanned for license plate regions using Haar Cascade.
+- Detected plate regions are passed through EasyOCR to read text.
+- Plate text is cleaned and normalized, then matched against the registered vehicles database.
+- Access events are stored as entry logs in SQLite, along with a snapshot image path.
+- The dashboard fetches latest status and shows vehicle info, status, and a live camera stream.
+- Admin users can register vehicles, create visitor passes, and review logs.
+- Visitor pass records are stored separately from registered vehicles.
+
+Important Features:
+- Real-time detection with live camera feed
+- Auto-saving of detection snapshots
+- Registered vehicle permission checks
+- Manual visitor pass entry for unknown vehicles
+- Dashboard statistics and analytics graph data
+- Admin login protection for application routes
+- Local SQLite persistence and report generation support
+
+How to Run:
+1. Install dependencies: `pip install -r requirements.txt`
+2. Run the app: `python app.py`
+3. Open the browser at `http://127.0.0.1:5000`
+
+Note:
+- Ensure the webcam is connected and accessible by OpenCV.
+- Ensure the Haar cascade file is present or fallback cascade is available in OpenCV.
+- For best OCR results, use good lighting and clear camera focus on license plates.
